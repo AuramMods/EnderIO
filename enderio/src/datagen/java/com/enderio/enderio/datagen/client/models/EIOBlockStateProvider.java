@@ -7,6 +7,7 @@ import com.enderio.enderio.content.machines.solar_panel.SolarPanelTier;
 import com.enderio.enderio.content.misc_blocks.ResettingLeverBlock;
 import com.enderio.enderio.content.misc_blocks.light.LegacyLightBlock;
 import com.enderio.enderio.content.paint.block.PaintedStairBlock;
+import com.enderio.enderio.datagen.client.models.block.CapacitorBankSurfaceModelBuilder;
 import com.enderio.enderio.datagen.client.models.block.ConduitModelBuilder;
 import com.enderio.enderio.datagen.client.models.block.EIOBlockState;
 import com.enderio.enderio.datagen.client.models.block.PaintedBlockModelBuilder;
@@ -213,12 +214,17 @@ public class EIOBlockStateProvider extends BlockStateProvider {
         // Capacitor Banks
         for (var capacitorBank : EIOBlocks.CAPACITOR_BANKS.values()) {
             var block = capacitorBank.get();
+            var surface = ModelHelper.getExistingAsBuilder(models(), mcLoc("block/cube_all"))
+                .texture("all", blockTexture(block)).renderType("solid")
+                .customLoader(CapacitorBankSurfaceModelBuilder::begin).end();
+            for (String part : List.of("center", "empty", "horizontal", "vertical")) {
+                surface.texture(part, modLoc("block/ctm/" + name(block) + "_" + part));
+            }
             var model = models().withExistingParent(name(block), mcLoc("block/block"))
                 .texture("particle", blockTexture(block))
                 .customLoader(CompositeModelBuilder::begin)
                 .child("overlay", ModelHelper.getExistingAsBuilder(models(), modLoc("block/io_overlay")))
-                .child("block", ModelHelper.getExistingAsBuilder(models(), mcLoc("block/cube_all"))
-                    .texture("all", blockTexture(block)).renderType("solid"))
+                .child("block", surface)
                 .end();
 
             simpleBlock(block, model);

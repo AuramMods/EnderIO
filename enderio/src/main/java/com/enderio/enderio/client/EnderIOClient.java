@@ -34,6 +34,7 @@ import com.enderio.enderio.client.content.filters.soul.ClientEnderSoulFilterTool
 import com.enderio.enderio.client.content.glass.AthenaGlassModel;
 import com.enderio.enderio.client.content.glass.GlassIconDecorator;
 import com.enderio.enderio.client.content.machines.AthenaCapacitorBankModel;
+import com.enderio.enderio.client.content.machines.CapacitorBankSurfaceModel;
 import com.enderio.enderio.client.content.machines.IOOverlayBakedModel;
 import com.enderio.enderio.client.content.machines.gui.screen.AlloySmelterScreen;
 import com.enderio.enderio.client.content.machines.gui.screen.PrimitiveAlloySmelterScreen;
@@ -404,6 +405,7 @@ public class EnderIOClient {
     public static void registerGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
         event.register("painted_block", new PaintedBlockGeometry.Loader());
         event.register("io_overlay", new IOOverlayBakedModel.Loader());
+        event.register("capacitor_bank_surface", new CapacitorBankSurfaceModel.Loader());
         event.register("conduit", new ConduitBundleGeometry.Loader());
         event.register("conduit_item", new ConduitItemModelLoader());
         event.register("facades_item", new FacadeItemGeometry.Loader());

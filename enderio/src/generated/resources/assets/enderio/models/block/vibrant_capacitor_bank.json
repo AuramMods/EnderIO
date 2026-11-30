@@ -3,9 +3,14 @@
   "children": {
     "block": {
       "parent": "minecraft:block/cube_all",
+      "loader": "enderio:capacitor_bank_surface",
       "render_type": "minecraft:solid",
       "textures": {
-        "all": "enderio:block/vibrant_capacitor_bank"
+        "all": "enderio:block/vibrant_capacitor_bank",
+        "center": "enderio:block/ctm/vibrant_capacitor_bank_center",
+        "empty": "enderio:block/ctm/vibrant_capacitor_bank_empty",
+        "horizontal": "enderio:block/ctm/vibrant_capacitor_bank_horizontal",
+        "vertical": "enderio:block/ctm/vibrant_capacitor_bank_vertical"
       }
     },
     "overlay": {

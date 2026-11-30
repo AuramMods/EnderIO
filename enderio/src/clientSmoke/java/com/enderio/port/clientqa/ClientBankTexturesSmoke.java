@@ -158,7 +158,7 @@ final class ClientBankTexturesSmoke {
                 if (crop[i] != matchedCorner[i]) changed++;
             }
             frame.put("changedAdvancedCornerPixels", changed);
-            checks.put("drawn_advanced_corner_" + phase, athena && phase.equals("mixed") ? changed > 10 : changed == 0);
+            checks.put("drawn_advanced_corner_" + phase, phase.equals("mixed") ? changed > 10 : changed == 0);
         }
     }
 
@@ -172,7 +172,7 @@ final class ClientBankTexturesSmoke {
         var expected = (phase.equals("mixed") ? face.mixed() : face.matching()).stream()
             .map(part -> part.equals("particle") ? "enderio:block/" + face.id().getPath()
                 : "enderio:block/ctm/" + face.id().getPath() + "_" + part).sorted().toList();
-        if (!athena) expected = List.of("enderio:block/" + face.id().getPath());
+        if (!athena && expected.stream().distinct().count() == 1) expected = List.of(expected.get(0));
         var overlays = model.getQuads(state, null, RandomSource.create(42), data, RenderType.cutout()).stream()
             .map(quad -> quad.getSprite().contents().name().toString()).sorted().toList();
         var path = ResourceLocation.parse("enderio:blockstates/" + face.id().getPath() + ".json");
