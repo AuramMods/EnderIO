@@ -2,6 +2,8 @@ package com.enderio.enderio.content.conduits.type.energy;
 
 import com.enderio.enderio.api.conduits.connection.ConduitBlockConnection;
 import com.enderio.enderio.api.conduits.network.node.ConduitNode;
+import com.enderio.enderio.content.machines.capacitor_bank.CapacitorBankBlockEntity;
+import net.minecraft.core.BlockPos;
 import com.enderio.enderio.init.EIOConduitTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -22,8 +24,9 @@ public record EnergyConduitStorage(Level level, Direction side, ConduitNode node
             return 0;
         }
 
-        var network = node.getNetwork();
-        var inserts = network.insertConnectionsFrom(new ConduitBlockConnection(node, side));
+        var source = new ConduitBlockConnection(node, side);
+        var inserts = node.getNetwork().insertConnectionsFrom(source);
+        var sourceBank = getBank(source.connectedBlockPos());
 
         int energyToSend = Math.min(amount, getTransferRate());
         int energyAccepted = 0;
@@ -33,13 +36,17 @@ public record EnergyConduitStorage(Level level, Direction side, ConduitNode node
                 continue;
             }
 
-            // GH-1384: Prevent self-feed. Could add a feature for enabling this later.
-            if (insert.end().node() == node && insert.end().connectionSide() == side) {
+            if (source.equals(insert.end())) {
                 continue;
             }
 
             var energyStorage = insert.end().getSidedCapability(ForgeCapabilities.ENERGY);
             if (energyStorage == null || !energyStorage.canReceive()) {
+                continue;
+            }
+
+            // Every block in a capacitor bank exposes the same underlying energy pool.
+            if (sourceBank != null && sourceBank.sharesEnergyStorageWith(getBank(insert.end().connectedBlockPos()))) {
                 continue;
             }
 
@@ -88,5 +95,12 @@ public record EnergyConduitStorage(Level level, Direction side, ConduitNode node
     private int getTransferRate() {
         Holder<EnergyConduit> conduit = node().conduit(EIOConduitTypes.ENERGY.get());
         return conduit.value().transferRatePerTick();
+    }
+
+    private @Nullable CapacitorBankBlockEntity getBank(BlockPos pos) {
+        if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof CapacitorBankBlockEntity bank) {
+            return bank;
+        }
+        return null;
     }
 }

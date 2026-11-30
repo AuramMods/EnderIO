@@ -6,6 +6,7 @@ import com.enderio.core.common.energy.ItemStackEnergy;
 import com.enderio.enderio.api.io.IOConfigurable;
 import com.enderio.enderio.api.io.IOMode;
 import com.enderio.enderio.api.io.RedstoneControl;
+import com.enderio.enderio.content.conduits.type.energy.EnergyConduitStorage;
 import com.enderio.enderio.foundation.MachineNBTKeys;
 import com.enderio.enderio.foundation.block.EIOBlockEntity;
 import com.enderio.enderio.foundation.block.entity.Wrenchable;
@@ -152,6 +153,10 @@ public class CapacitorBankBlockEntity extends EIOBlockEntity implements MenuProv
         return !isRemoved() && node != null && node.isValid() && node.getBlockEntity() == this;
     }
 
+    public boolean sharesEnergyStorageWith(@Nullable CapacitorBankBlockEntity other) {
+        return other != null && hasActiveNode() && other.hasActiveNode() && getNetwork() == other.getNetwork();
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
@@ -223,7 +228,8 @@ public class CapacitorBankBlockEntity extends EIOBlockEntity implements MenuProv
         if (isValidPushTargetCacheDirty) {
             validPushTargetCache.clear();
             for (Direction side : Direction.values()) {
-                if (!getIOMode(side).canPush()) {
+                var mode = getIOMode(side);
+                if (!mode.canPush() && mode != IOMode.NONE) {
                     continue;
                 }
 
@@ -236,7 +242,10 @@ public class CapacitorBankBlockEntity extends EIOBlockEntity implements MenuProv
                     () -> isValidPushTargetCacheDirty = true));
 
                 var energyStorage = cache.getCapability();
-                if (energyStorage != null && !(energyStorage instanceof CapacitorBankEnergyStorage) && energyStorage.canReceive()) {
+                // A saved blank face can pass power to a conduit configured to extract.
+                // Energy conduits take their input through receiveEnergy rather than pulling it.
+                if (energyStorage != null && !(energyStorage instanceof CapacitorBankEnergyStorage)
+                        && (mode.canPush() || energyStorage instanceof EnergyConduitStorage) && energyStorage.canReceive()) {
                     validPushTargetCache.add(new SidedEnergy(energyStorage, new CapacitorBankNetwork.SidedPos(getBlockPos(), side)));
                 }
             }

@@ -25,11 +25,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "For a simple buffer, put a generator on one side and a machine on the other. Set the generator to Push and the receiving face of the bank to Pull. Set the bank’s machine-facing side to Push. Use a side or bottom face for active bank output."
+      "text": "For a simple buffer, put a generator on one side and a machine on the other. The bank uses Push / Pull on unset faces, including the top. If the generator has a face setting, use Push toward the bank."
     },
     {
       "type": "patchouli:text",
-      "text": "A blank bank face can receive and supply energy through a connected block. Set that face to Push or Push / Pull to have the bank actively send power. Use Disabled to disconnect a face."
+      "text": "Energy Conduits connect to blank bank faces in both directions by default. A route that returns to the same bank does not transfer energy. Use Pull to accept power without sending it, or Disabled to disconnect a face."
     }
   ]
 }

@@ -68,7 +68,8 @@ public record EnergyConduit(ResourceLocation texture, Component description, int
 
     @Override
     public boolean shouldCheckConnectionsOnNeighborChange() {
-        return false;
+        // A newly placed neighbor may not have had an energy capability to invalidate.
+        return true;
     }
 
     @Override

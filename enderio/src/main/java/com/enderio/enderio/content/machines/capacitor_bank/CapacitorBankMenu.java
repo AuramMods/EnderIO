@@ -43,9 +43,7 @@ public class CapacitorBankMenu extends BaseBlockEntityMenu<CapacitorBankBlockEnt
     }
 
     public boolean canConfigure(Player player, CapacitorBankBlockEntity target) {
-        var openedBank = getBlockEntity();
-        return stillValid(player) && openedBank.hasActiveNode() && target.hasActiveNode()
-            && openedBank.getNetwork() == target.getNetwork();
+        return stillValid(player) && getBlockEntity().sharesEnergyStorageWith(target);
     }
 
     //No inv

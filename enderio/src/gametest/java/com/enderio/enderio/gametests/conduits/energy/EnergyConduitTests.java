@@ -3,17 +3,22 @@ package com.enderio.enderio.gametests.conduits.energy;
 import com.enderio.enderio.gametests.EnderIOTests;
 import com.enderio.enderio.api.io.IOMode;
 import com.enderio.enderio.api.io.RedstoneControl;
+import com.enderio.enderio.api.conduits.connection.ConnectionStatus;
+import com.enderio.enderio.content.conduits.type.energy.EnergyConduit;
 import com.enderio.enderio.content.conduits.type.energy.EnergyConduitConnectionConfig;
+import com.enderio.enderio.content.machines.capacitor_bank.CapacitorBankBlockEntity;
 import com.enderio.enderio.content.machines.capacitor_bank.CapacitorTier;
 import com.enderio.enderio.gametests.conduits.ConduitGameTestHelper;
 import com.enderio.enderio.init.EIOBlocks;
 import com.enderio.enderio.init.EIOConduits;
+import com.enderio.enderio.init.EIOItems;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import com.enderio.enderio.gametests.util.GameplayTest;
 import com.enderio.enderio.gametests.util.FixtureTemplate;
 import com.enderio.enderio.gametests.util.FixtureBuilder;
@@ -43,6 +48,88 @@ public class EnergyConduitTests {
             .set(4, 0, 0, EIOBlocks.CAPACITOR_BANKS.get(CapacitorTier.BASIC).get().defaultBlockState())
     );
     // @formatter:on
+
+    @GameTest
+    public static void energyConduitSkipsAllFacesOfTheSourceBank(final GameplayTest test) {
+        var bankState = EIOBlocks.CAPACITOR_BANKS.get(CapacitorTier.BASIC).get().defaultBlockState();
+        test.registerGameTestTemplate(() -> FixtureBuilder.withSize(3, 1, 3)
+            .set(0, 0, 0, bankState).set(1, 0, 0, bankState).set(2, 0, 0, bankState));
+        test.onGameTest(ConduitGameTestHelper.class, helper -> {
+            var conduit = helper.getConduit(EIOConduits.ENERGY);
+            int rate = ((EnergyConduit) conduit.value()).transferRatePerTick();
+            var bank = helper.getBlockEntity(0, 1, 0, CapacitorBankBlockEntity.class);
+            var otherFace = helper.getBlockEntity(2, 1, 0, CapacitorBankBlockEntity.class);
+
+            helper.startSequence().thenExecute(() -> {
+                helper.assertTrue(bank.getNetwork() == otherFace.getNetwork(), "bank blocks share storage");
+                helper.provideEnergyExact(0, 1, 0, rate * 2);
+                helper.fillConduits(conduit, 0, 1, 1, 2, 1, 1);
+            }).thenExecuteAfter(6, () -> {
+                var bundle = helper.getConduitBundle(0, 1, 1, false);
+                var input = bundle.getCapability(ForgeCapabilities.ENERGY, Direction.NORTH).orElseThrow(AssertionError::new);
+                helper.assertValueEqual(input.receiveEnergy(rate, true), 0, "simulation rejects a return to the same bank");
+                helper.assertValueEqual(input.receiveEnergy(rate, false), 0, "real transfer rejects a return to the same bank");
+                bank.getNetwork().prepareEnergyToDistribute();
+                bank.getNetwork().distributeEnergy();
+                helper.assertValueEqual(bank.getNetwork().getAddedEnergy(), 0L, "loop does not register incoming energy");
+                helper.assertValueEqual(bank.getNetwork().getSendEnergy(), 0L, "loop does not register outgoing energy");
+                helper.assertEnergyStored(0, 1, 0, rate * 2);
+
+                helper.setBlock(2, 1, 2, EIOBlocks.WIRED_CHARGER.get());
+                helper.insertIntoContainer(2, 1, 2, EIOItems.BASIC_CAPACITOR.get(), 1);
+            }).thenExecuteAfter(8, () -> {
+                helper.assertEnergyStored(0, 1, 0, 0);
+                helper.assertEnergyStored(2, 1, 2, rate * 2);
+            }).thenSucceed();
+        });
+    }
+
+    @GameTest
+    public static void energyConduitConnectsToNewAndReplacementBanks(final GameplayTest test) {
+        test.registerGameTestTemplate(() -> FixtureBuilder.withSize(3, 1, 1)
+            .set(2, 0, 0, EIOBlocks.WIRED_CHARGER.get().defaultBlockState()));
+        test.onGameTest(ConduitGameTestHelper.class, helper -> {
+            var conduit = helper.getConduit(EIOConduits.ENERGY);
+            int rate = ((EnergyConduit) conduit.value()).transferRatePerTick();
+            var basic = EIOBlocks.CAPACITOR_BANKS.get(CapacitorTier.BASIC).get();
+            var advanced = EIOBlocks.CAPACITOR_BANKS.get(CapacitorTier.ADVANCED).get();
+
+            helper.startSequence().thenExecute(() -> {
+                helper.insertIntoContainer(2, 1, 0, EIOItems.BASIC_CAPACITOR.get(), 1);
+                helper.placeConduit(conduit, 1, 1, 0);
+            }).thenExecuteAfter(3, () -> {
+                var bundle = helper.getConduitBundle(1, 1, 0, false);
+                helper.assertValueEqual(bundle.getConnectionStatus(conduit, Direction.WEST),
+                    ConnectionStatus.DISCONNECTED, "air has no endpoint");
+                helper.setBlock(0, 1, 0, basic);
+                helper.assertValueEqual(bundle.getConnectionStatus(conduit, Direction.WEST),
+                    ConnectionStatus.CONNECTED_BLOCK, "bank placement reconnects the face");
+                helper.assertValueEqual(bundle.getConnectionConfig(conduit, Direction.WEST),
+                    EnergyConduitConnectionConfig.DEFAULT, "fresh bank endpoint defaults to both directions");
+                helper.provideEnergyExact(0, 1, 0, rate * 2);
+            }).thenExecuteAfter(6, () -> {
+                helper.assertEnergyStored(0, 1, 0, 0);
+                helper.assertEnergyStored(2, 1, 0, rate * 2);
+                var bundle = helper.getConduitBundle(1, 1, 0, false);
+                helper.setBlock(0, 1, 0, Blocks.AIR);
+                helper.assertValueEqual(bundle.getConnectionStatus(conduit, Direction.WEST),
+                    ConnectionStatus.DISCONNECTED, "removing the bank clears the endpoint");
+                helper.setBlock(0, 1, 0, advanced);
+                helper.assertValueEqual(bundle.getConnectionConfig(conduit, Direction.WEST),
+                    EnergyConduitConnectionConfig.DEFAULT, "replacement bank keeps both directions");
+                helper.changeIoConfig(0, 1, 0, bank -> bank.setIOMode(Direction.EAST, IOMode.NONE));
+                helper.provideEnergyExact(0, 1, 0, rate * 2);
+            }).thenExecuteAfter(6, () -> {
+                helper.assertEnergyStored(0, 1, 0, 0);
+                helper.assertEnergyStored(2, 1, 0, rate * 4);
+                helper.changeIoConfig(0, 1, 0, bank -> bank.setIOMode(Direction.EAST, IOMode.PULL));
+                helper.provideEnergyExact(0, 1, 0, rate * 2);
+            }).thenExecuteAfter(6, () -> {
+                helper.assertEnergyStored(0, 1, 0, rate * 2);
+                helper.assertEnergyStored(2, 1, 0, rate * 4);
+            }).thenSucceed();
+        });
+    }
 
     @GameTest(template = TWO_CAPACITOR_BANKS)
     // Tests basic energy conduit transfer from source to sink capacitor bank.
