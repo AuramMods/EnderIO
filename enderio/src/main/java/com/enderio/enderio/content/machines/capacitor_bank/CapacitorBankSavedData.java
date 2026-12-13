@@ -100,6 +100,10 @@ public class CapacitorBankSavedData extends SavedData {
     }
 
     private void tick(ServerLevel serverLevel) {
+        if (networks.isEmpty()) {
+            return;
+        }
+
         // avoid CME
         for (CapacitorBankNetwork network : networks.stream().toList()) {
             if (!network.isValid() || network.isEmpty()) {
