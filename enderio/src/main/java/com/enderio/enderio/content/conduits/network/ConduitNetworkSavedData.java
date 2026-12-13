@@ -200,6 +200,10 @@ public class ConduitNetworkSavedData extends SavedData {
     }
 
     private void tick(ServerLevel serverLevel) {
+        if (networks.isEmpty() && networksByChunk.isEmpty()) {
+            return;
+        }
+
         // Only remove empty graphs here
         networks.values()
                 .stream()
